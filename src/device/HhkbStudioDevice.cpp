@@ -228,7 +228,8 @@ void HhkbStudioDevice::writeCurrentProfile(
     }
 
     // The keyboard can be switched with its own keys while it is written. What is sent, and what is put back after
-    // a failure, must only ever go into the profile that was on when the write began.
+    // a failure, is meant for the profile that was on when the write began. That is checked before every chunk; a
+    // switch between a check and its chunk cannot be ruled out and would put that one chunk into the other profile.
     const auto target = activeProfile();
     try {
         writeData(0, profile, target);
