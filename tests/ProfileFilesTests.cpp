@@ -59,7 +59,6 @@ int main() {
         touch("backup-20260924-094806-profile4.toml");
         touch("backup-20271231-235959-profile3.toml");
         touch("backup-20260101-090000-profile5.toml");
-        touch("backup-20260101-090000-profile0.toml");
         touch("backup-2026-090000-profile1.toml");
         touch("backup-20260101-090000-profile1.toml.bak");
         touch("notes.toml");

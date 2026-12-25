@@ -391,7 +391,7 @@ void MainWindow::requestLoadBackup(const hhkbs::keymap::BackupEntry& entry)
     // Loading replaces the editor, so unsaved edits get the usual chance to be exported first.
     pendingBackup_ = entry;
     // A backup goes into the profile on screen, and it is written there by Apply; one of another profile is asked about.
-    if (work_.selected && entry.profile != *work_.selected) {
+    if (work_.selected && entry.profile && *entry.profile != *work_.selected) {
         dialogError_.clear();
         dialog_ = Dialog::BackupProfile;
         return;
@@ -400,8 +400,8 @@ void MainWindow::requestLoadBackup(const hhkbs::keymap::BackupEntry& entry)
 }
 void MainWindow::drawBackupProfile()
 {
-    if (!pendingBackup_ || !work_.selected) { cancelDialog(); return; }
-    const int from = pendingBackup_->profile + 1, into = *work_.selected + 1;
+    if (!pendingBackup_ || !pendingBackup_->profile || !work_.selected) { cancelDialog(); return; }
+    const int from = *pendingBackup_->profile + 1, into = *work_.selected + 1;
     dialog::title("Load a backup of another profile");
     ImGui::TextWrapped("This backup was taken from Profile %d. It goes into Profile %d, which is on screen, and Apply "
                        "writes it there.", from, into);
@@ -421,9 +421,10 @@ void MainWindow::drawBackupProfile()
 bool MainWindow::loadBackup(const hhkbs::keymap::BackupEntry& entry)
 {
     try {
+        const std::string of = entry.profile ? "of Profile " + std::to_string(*entry.profile + 1) + " " : "";
         work_.loadContent(hhkbs::keymap::readProfile(entry.path),
-                          std::string("Backup ") + (entry.tag.empty() ? "" : "\"" + entry.tag + "\" ") + "of Profile "
-                              + std::to_string(entry.profile + 1) + " from " + entry.timestamp);
+                          std::string("Backup ") + (entry.tag.empty() ? "" : "\"" + entry.tag + "\" ") + of
+                              + "from " + entry.timestamp);
         status_ = "Loaded backup";
         message_.clear();
         finishDialog();
@@ -488,7 +489,7 @@ void MainWindow::drawBackupList(const float belowList)
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             if (ImGui::Selectable(entry.timestamp.c_str(), backupList_.choice == i, ImGuiSelectableFlags_SpanAllColumns)) backupList_.choice = i;
             ImGui::TableSetColumnIndex(1);
-            const std::string profile = std::to_string(entry.profile + 1);
+            const std::string profile = entry.profile ? std::to_string(*entry.profile + 1) : "-";
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ImGui::CalcTextSize("Profile").x - ImGui::CalcTextSize(profile.c_str()).x) / 2);
             ImGui::TextUnformatted(profile.c_str());
             ImGui::PopStyleColor();
@@ -653,7 +654,7 @@ void MainWindow::finishDialog()
 void MainWindow::saveBackup()
 {
     try {
-        const auto saved = backupList_.save(work_.keymap, work_.selected.value_or(0), saveTag_.data());
+        const auto saved = backupList_.save(work_.keymap, work_.selected, saveTag_.data());
         work_.savedBytes = work_.keymap.toBytes();
         message_ = "Saved as backup " + saved.path.filename().string();
         if (!saved.tagError.empty()) message_ += ". The tag was not set: " + saved.tagError;

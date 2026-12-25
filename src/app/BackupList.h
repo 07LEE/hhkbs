@@ -49,9 +49,10 @@ public:
         std::filesystem::path path;
         std::string tagError;  // empty when there was no tag or it was set
     };
-    // Writes `work`, the content of `profile` (0-3), as a new backup. The tag is optional; if it is refused the
+    // Writes `work`, the content of `profile` (0-3, or none when it is not from a keyboard profile), as a new backup. The tag is optional; if it is refused the
     // backup is still saved and the reason is returned. Throws when the backup cannot be written.
-    [[nodiscard]] Saved save(const keymap::Keymap& work, std::uint16_t profile, const std::string& tag) const;
+    [[nodiscard]] Saved save(const keymap::Keymap& work, std::optional<std::uint16_t> profile,
+                             const std::string& tag) const;
 
 private:
     std::filesystem::path directory_;
