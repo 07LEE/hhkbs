@@ -12,7 +12,7 @@ void writeFileAtomically(const std::filesystem::path& path, std::string_view dat
 
 // Run as root (with sudo, in the home folder of the user who ran it), gives a file or folder just made to the owner of
 // the folder it is in, who could not use it otherwise. Does nothing for anyone else, and leaves it as it is where
-// that is refused.
-void giveToFolderOwner(const std::filesystem::path& path);
+// that is refused. With `fd`, the open file behind `path`, that file is given, whatever the name points at by then.
+void giveToFolderOwner(const std::filesystem::path& path, int fd = -1);
 
 }  // namespace hhkbs::keymap

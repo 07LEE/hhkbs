@@ -45,14 +45,15 @@ void flushFolder(const std::filesystem::path& path)
 
 }  // namespace
 
-void giveToFolderOwner(const std::filesystem::path& path)
+void giveToFolderOwner(const std::filesystem::path& path, const int fd)
 {
     if (::getuid() != 0) return;
     const auto folder = path.parent_path().empty() ? std::filesystem::path(".") : path.parent_path();
     struct stat info{};
     if (::stat(folder.c_str(), &info) != 0) return;
     // A file system can refuse this (NFS that squashes root, for one); what was made is still worth keeping.
-    static_cast<void>(::lchown(path.c_str(), info.st_uid, info.st_gid));
+    static_cast<void>(fd >= 0 ? ::fchown(fd, info.st_uid, info.st_gid)
+                              : ::lchown(path.c_str(), info.st_uid, info.st_gid));
 }
 
 void writeFileAtomically(const std::filesystem::path& path, const std::string_view data, const bool overwrite)
@@ -70,11 +71,11 @@ void writeFileAtomically(const std::filesystem::path& path, const std::string_vi
             if (count <= 0) fail("Write file");
             offset += static_cast<std::size_t>(count);
         }
+        giveToFolderOwner(name.data(), fd);
         if (::fsync(fd) != 0) fail("Flush file");
         const int closeResult = ::close(fd);
         fd = -1;
         if (closeResult != 0) fail("Close file");
-        giveToFolderOwner(name.data());
         if (overwrite) {
             if (::rename(name.data(), path.c_str()) != 0) fail("Replace file");
         } else {
