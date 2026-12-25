@@ -50,8 +50,9 @@ void giveToFolderOwner(const std::filesystem::path& path)
     if (::getuid() != 0) return;
     const auto folder = path.parent_path().empty() ? std::filesystem::path(".") : path.parent_path();
     struct stat info{};
-    if (::stat(folder.c_str(), &info) != 0 || ::lchown(path.c_str(), info.st_uid, info.st_gid) != 0)
-        fail("Give to the folder's owner");
+    if (::stat(folder.c_str(), &info) != 0) return;
+    // A file system can refuse this (NFS that squashes root, for one); what was made is still worth keeping.
+    static_cast<void>(::lchown(path.c_str(), info.st_uid, info.st_gid));
 }
 
 void writeFileAtomically(const std::filesystem::path& path, const std::string_view data, const bool overwrite)

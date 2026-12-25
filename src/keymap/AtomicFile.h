@@ -11,7 +11,8 @@ namespace hhkbs::keymap {
 void writeFileAtomically(const std::filesystem::path& path, std::string_view data, bool overwrite);
 
 // Run as root (with sudo, in the home folder of the user who ran it), gives a file or folder just made to the owner of
-// the folder it is in, who could not use it otherwise. Does nothing for anyone else.
+// the folder it is in, who could not use it otherwise. Does nothing for anyone else, and leaves it as it is where
+// that is refused.
 void giveToFolderOwner(const std::filesystem::path& path);
 
 }  // namespace hhkbs::keymap
