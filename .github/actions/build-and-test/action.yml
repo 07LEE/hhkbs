@@ -24,3 +24,7 @@ runs:
     - name: Test
       shell: bash
       run: ctest --test-dir build --output-on-failure
+
+    - name: Test what only root does
+      shell: bash
+      run: sudo build/hhkbs_profile_files_tests
