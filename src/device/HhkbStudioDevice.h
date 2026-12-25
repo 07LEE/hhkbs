@@ -56,13 +56,14 @@ public:
     // current profile is expectedProfile.
     void requireTarget(std::uint16_t expectedProfile, const std::string& expectedSerial);
 
-    // Writes the current profile, reads it back and compares. If the write fails
+    // Writes `target`, which has to be the current profile, reads it back and compares. If the write fails
     // or the read-back differs, `backup` is written back on a best-effort basis
     // before the error is thrown. Nothing is written once the keyboard is on
-    // another profile than the one it was on when the write began.
+    // another profile than `target`.
     void writeCurrentProfile(
         const std::vector<std::uint8_t>& profile,
-        const std::vector<std::uint8_t>& backup);
+        const std::vector<std::uint8_t>& backup,
+        std::uint16_t target);
 
 private:
     [[nodiscard]] Report readProperty(protocol::Property property);

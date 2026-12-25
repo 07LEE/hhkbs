@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,7 +10,7 @@ namespace hhkbs::keymap {
 
 struct BackupEntry {
     std::filesystem::path path;
-    std::uint16_t profile{};  // 0-3
+    std::optional<std::uint16_t> profile;  // 0-3; none for content that is not from a keyboard profile
     std::string timestamp;    // YYYY-MM-DD HH:MM:SS, local time
     std::string tag{};        // a note the user attached; empty when there is none
 };
@@ -25,8 +26,8 @@ inline constexpr std::size_t maxBackupTagLength = 40;  // characters
 // one of this user's own that others can write to is made private first. Throws std::filesystem::filesystem_error.
 void ensureBackupDirectory(const std::filesystem::path& directory);
 
-// backup-YYYYmmdd-HHMMSS-profileN.toml, where N is the 1-based profile number. The time is local time.
-[[nodiscard]] std::string backupFileName(std::time_t when, std::uint16_t profile);
+// backup-YYYYmmdd-HHMMSS-profileN.toml, where N is the 1-based profile number, or 0 for none. The time is local time.
+[[nodiscard]] std::string backupFileName(std::time_t when, std::optional<std::uint16_t> profile);
 
 // A path in `directory` for a new backup of `profile` that nothing uses yet. A name sorts as newer than every backup
 // already there, whichever profile it is for: when the name for `when` is taken, or is not later than the newest one
@@ -35,7 +36,7 @@ void ensureBackupDirectory(const std::filesystem::path& directory);
 // of `when` is not followed, since it was made while the clock was wrong. Throws when no free name is found or the
 // folder cannot be looked at.
 [[nodiscard]] std::filesystem::path newBackupPath(const std::filesystem::path& directory, std::time_t when,
-                                                  std::uint16_t profile);
+                                                  std::optional<std::uint16_t> profile);
 
 // Backups in the directory, newest first. Files with any other name are ignored.
 [[nodiscard]] std::vector<BackupEntry> listBackups(const std::filesystem::path& directory);

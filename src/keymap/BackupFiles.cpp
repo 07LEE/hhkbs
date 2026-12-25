@@ -78,17 +78,18 @@ void ensureBackupDirectory(const std::filesystem::path& directory)
     for (auto level = missing.rbegin(); level != missing.rend(); ++level) {
         std::filesystem::create_directory(*level);
         std::filesystem::permissions(*level, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
+        giveToFolderOwner(*level);
     }
     requireOwnFolder(directory);
 }
 
-std::string backupFileName(const std::time_t when, const std::uint16_t profile)
+std::string backupFileName(const std::time_t when, const std::optional<std::uint16_t> profile)
 {
     char stamp[32]{};
     std::tm local{};
     localtime_r(&when, &local);
     std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &local);
-    return "backup-" + std::string(stamp) + "-profile" + std::to_string(profile + 1) + ".toml";
+    return "backup-" + std::string(stamp) + "-profile" + std::to_string(profile ? *profile + 1 : 0) + ".toml";
 }
 
 namespace {
@@ -114,7 +115,7 @@ std::optional<std::time_t> timeOfStamp(const std::string& stamp)
 }  // namespace
 
 std::filesystem::path newBackupPath(const std::filesystem::path& directory, const std::time_t when,
-                                    const std::uint16_t profile)
+                                    const std::optional<std::uint16_t> profile)
 {
     // A name not later than the newest backup's would list as older than it. A newest one far ahead of `when` was made
     // while the clock was wrong; following it would put every backup from now on at a time that never was.
@@ -162,14 +163,16 @@ std::optional<BackupEntry> parse(const std::filesystem::path& path)
     int consumed = 0;
     // Fixed widths keep the name exactly as backupFileName writes it.
     if (std::sscanf(name.c_str(), "backup-%8u-%6u-profile%1u.toml%n", &date, &time, &number, &consumed) != 3
-        || static_cast<std::size_t>(consumed) != name.size() || number < 1 || number > 4
+        || static_cast<std::size_t>(consumed) != name.size() || number > 4
         || name.size() != std::string("backup-00000000-000000-profile1.toml").size())
         return std::nullopt;
 
     char text[32]{};
     std::snprintf(text, sizeof text, "%04u-%02u-%02u %02u:%02u:%02u", date / 10000, date / 100 % 100,
                   date % 100, time / 10000, time / 100 % 100, time % 100);
-    return BackupEntry{path, static_cast<std::uint16_t>(number - 1), text};
+    std::optional<std::uint16_t> profile;
+    if (number > 0) profile = static_cast<std::uint16_t>(number - 1);
+    return BackupEntry{path, profile, text};
 }
 
 }  // namespace
