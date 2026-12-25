@@ -168,8 +168,9 @@ ApplyResult applyProfiles(KeyboardAccess& access,
                     // Keep a copy of what the keyboard held; without it a failed write cannot be undone by hand.
                     const auto directory = hhkbs::keymap::backupDirectory();
                     hhkbs::keymap::ensureBackupDirectory(directory);
-                    path = hhkbs::keymap::newBackupPath(directory, std::time(nullptr), profile);
-                    hhkbs::keymap::writeProfile(path, hhkbs::keymap::Keymap(backup), false);
+                    const auto file = hhkbs::keymap::newBackupPath(directory, std::time(nullptr), profile);
+                    hhkbs::keymap::writeProfile(file, hhkbs::keymap::Keymap(backup), false);
+                    path = file;  // named in messages only once it exists
 
                     // The backup took a moment, and the keyboard can be switched with its own keys meanwhile.
                     device.requireTarget(profile, serial);

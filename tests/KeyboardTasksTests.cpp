@@ -315,6 +315,21 @@ void aFailedWriteIsReportedAndUndone()
     require(keyboard.stored[0] == before && keyboard.currentProfile == 2, "the keyboard was not put back as it was");
 }
 
+void aBackupThatWasNotWrittenIsNotNamed()
+{
+    if (::getuid() == 0) return;  // root can write into a read-only folder
+    FakeAccess access;
+    auto& keyboard = access.add("A");
+    hhkbs::keymap::ensureBackupDirectory(backupFolder);
+    std::filesystem::permissions(backupFolder, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+
+    const auto result = hhkbs::app::applyProfiles(access, {{0, patternProfile(4)}}, "A");
+    std::filesystem::permissions(backupFolder, std::filesystem::perms::owner_all);
+
+    require(!result.ok && keyboard.writes == 0, "the keyboard was written without a backup");
+    require(!contains(result.message, "saved as"), "a backup that was not written was named: " + result.message);
+}
+
 void aWriteThatCannotBeCheckedIsUndoneAndSaysSo()
 {
     FakeAccess access;
@@ -435,6 +450,7 @@ int main()
         aWriteThatCouldNotBeUndoneIsStillCounted();
         aFailedWriteIsReportedAndUndone();
         aWriteThatCannotBeCheckedIsUndoneAndSaysSo();
+        aBackupThatWasNotWrittenIsNotNamed();
         theKeyboardSwitchedByHandBeforeTheWriteIsNotWritten();
         aFailureStopsTheProfilesThatFollow();
         profilesAreReadFromTheRightKeyboard();
