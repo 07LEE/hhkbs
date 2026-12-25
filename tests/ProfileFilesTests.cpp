@@ -1,3 +1,4 @@
+#include "keymap/AtomicFile.h"
 #include "keymap/BackupFiles.h"
 #include "keymap/ProfileFiles.h"
 #include "keymap/KeyboardLayout.h"
@@ -285,6 +286,23 @@ int main() {
                 throw std::runtime_error("Folders made for backups can be entered by others");
             if (modeOf(base) == std::filesystem::perms::owner_all) throw std::runtime_error("A folder that was there before was changed");
             ensureBackupDirectory(target);  // again: nothing to do, nothing to fail
+
+            // Run with sudo in a user's home, what is made there is that user's, or they could not use it afterwards.
+            if (::getuid() == 0) {
+                const auto owned = directory / "owned";
+                std::filesystem::create_directories(owned);
+                const auto made = owned / "hhkbs" / "backups";
+                const auto ownerOf = [](const std::filesystem::path& path) {
+                    struct stat info{};
+                    if (::stat(path.c_str(), &info) != 0) throw std::runtime_error("Could not look at " + path.string());
+                    return info.st_uid;
+                };
+                if (::chown(owned.c_str(), 1, 1) != 0) throw std::runtime_error("Could not give the folder to another user");
+                ensureBackupDirectory(made);
+                writeFileAtomically(made / "file", "x", false);
+                if (ownerOf(made.parent_path()) != 1 || ownerOf(made) != 1 || ownerOf(made / "file") != 1)
+                    throw std::runtime_error("What root made in a user's folder was not given to that user");
+            }
 
             // A folder of one's own that others can write to, as umask 002 makes them, is made private and used.
             const auto shared = directory / "shared" / "backups";

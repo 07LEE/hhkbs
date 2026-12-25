@@ -78,6 +78,7 @@ void ensureBackupDirectory(const std::filesystem::path& directory)
     for (auto level = missing.rbegin(); level != missing.rend(); ++level) {
         std::filesystem::create_directory(*level);
         std::filesystem::permissions(*level, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
+        giveToFolderOwner(*level);
     }
     requireOwnFolder(directory);
 }

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <fcntl.h>
 #include <string>
+#include <sys/stat.h>
 #include <system_error>
 #include <unistd.h>
 #include <vector>
@@ -44,6 +45,15 @@ void flushFolder(const std::filesystem::path& path)
 
 }  // namespace
 
+void giveToFolderOwner(const std::filesystem::path& path)
+{
+    if (::getuid() != 0) return;
+    const auto folder = path.parent_path().empty() ? std::filesystem::path(".") : path.parent_path();
+    struct stat info{};
+    if (::stat(folder.c_str(), &info) != 0 || ::lchown(path.c_str(), info.st_uid, info.st_gid) != 0)
+        fail("Give to the folder's owner");
+}
+
 void writeFileAtomically(const std::filesystem::path& path, const std::string_view data, const bool overwrite)
 {
     auto pattern = path.string() + ".tmp.XXXXXX";
@@ -63,6 +73,7 @@ void writeFileAtomically(const std::filesystem::path& path, const std::string_vi
         const int closeResult = ::close(fd);
         fd = -1;
         if (closeResult != 0) fail("Close file");
+        giveToFolderOwner(name.data());
         if (overwrite) {
             if (::rename(name.data(), path.c_str()) != 0) fail("Replace file");
         } else {
