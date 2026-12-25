@@ -173,7 +173,7 @@ ApplyResult applyProfiles(KeyboardAccess& access,
 
                     // The backup took a moment, and the keyboard can be switched with its own keys meanwhile.
                     device.requireTarget(profile, serial);
-                    device.writeCurrentProfile(bytes, backup);
+                    device.writeCurrentProfile(bytes, backup, profile);
                     written = true;
                 });
             } catch (const std::exception& error) {

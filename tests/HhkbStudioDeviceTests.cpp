@@ -136,7 +136,7 @@ void profileWriteIsVerifiedByReadBack()
     const auto profile = patternProfile(3);
 
     device.requireTarget(2, "serial");
-    device.writeCurrentProfile(profile, backup);
+    device.writeCurrentProfile(profile, backup, 2);
 
     require(transport.memory == profile, "profile was not stored on the device");
     constexpr std::size_t expectedWrites = (Keymap::profileByteCount + 25) / 26;
@@ -150,7 +150,7 @@ void failedWriteRestoresBackup()
     const auto backup = device.readCurrentProfile();
 
     transport.failWriteNumber = 5;
-    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup); });
+    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup, 2); });
 
     require(error.has_value(), "an interrupted write was not reported");
     require(transport.memory == backup, "backup was not restored after a failed write");
@@ -165,7 +165,7 @@ void mismatchedReadBackRestoresBackup()
     // The profile is stored wrongly, but the restore that follows is kept as sent.
     constexpr std::size_t profileWrites = (Keymap::profileByteCount + 25) / 26;
     transport.corruptUntilWrite = profileWrites;
-    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup); });
+    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup, 2); });
 
     require(error && error->code() == DeviceErrorCode::Protocol, "a read-back mismatch was not reported");
     require(transport.memory == backup, "the previous profile was not put back after a mismatch");
@@ -175,7 +175,7 @@ void mismatchedReadBackRestoresBackup()
     StorageTransport stubborn;
     HhkbStudioDevice other(stubborn);
     stubborn.corruptUntilWrite = 2 * profileWrites;
-    const auto unrestored = raised<DeviceError>([&] { other.writeCurrentProfile(patternProfile(3), other.readCurrentProfile()); });
+    const auto unrestored = raised<DeviceError>([&] { other.writeCurrentProfile(patternProfile(3), other.readCurrentProfile(), 2); });
     require(mentions(unrestored, "could not be restored"), "a restore that failed was reported as done");
 }
 
@@ -186,7 +186,7 @@ void readBackFailureRestoresTheBackup()
     const auto backup = device.readCurrentProfile();
     transport.failNextReadAfterWrite = true;
 
-    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup); });
+    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup, 2); });
 
     require(error && error->code() == DeviceErrorCode::InputOutput, "a read-back that failed was not reported as a failure of the keyboard");
     require(transport.memory == backup, "the previous profile was not put back when the check could not be done");
@@ -197,7 +197,7 @@ void readBackFailureRestoresTheBackup()
     StorageTransport stubborn;
     HhkbStudioDevice other(stubborn);
     stubborn.failReadsAfterWrite = true;
-    const auto unconfirmed = raised<DeviceError>([&] { other.writeCurrentProfile(patternProfile(3), other.readCurrentProfile()); });
+    const auto unconfirmed = raised<DeviceError>([&] { other.writeCurrentProfile(patternProfile(3), other.readCurrentProfile(), 2); });
     require(mentions(unconfirmed, "could not be restored") && mentions(unconfirmed, "saved backup"),
             "an unconfirmed restore was reported as done, or the backup was not mentioned");
 }
@@ -217,7 +217,7 @@ void switchDuringWriteLeavesTheOtherProfileAlone()
         }
     };
 
-    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup); });
+    const auto error = raised<DeviceError>([&] { device.writeCurrentProfile(patternProfile(3), backup, 2); });
 
     require(mentions(error, "switched to profile 2"), "a switch during the write was not reported");
     require(mentions(error, "could not be restored"), "the report says the previous profile was restored");
@@ -277,8 +277,8 @@ void writeTargetIsChecked()
     // What is written has to be exactly one profile long, and so does the backup to go back to; nothing is sent otherwise.
     StorageTransport shortProfile;
     HhkbStudioDevice shortDevice(shortProfile);
-    require(raised<DeviceError>([&] { shortDevice.writeCurrentProfile({1, 2, 3}, patternProfile(0)); }), "a short profile was accepted");
-    require(raised<DeviceError>([&] { shortDevice.writeCurrentProfile(patternProfile(1), {1, 2, 3}); }),
+    require(raised<DeviceError>([&] { shortDevice.writeCurrentProfile({1, 2, 3}, patternProfile(0), 2); }), "a short profile was accepted");
+    require(raised<DeviceError>([&] { shortDevice.writeCurrentProfile(patternProfile(1), {1, 2, 3}, 2); }),
             "a short backup was accepted, and there would be nothing to go back to");
     require(shortProfile.writes == 0, "a rejected profile was still sent");
 }
@@ -356,7 +356,7 @@ void writeToOtherProfileKeepsActiveProfile()
 
     device.runOnProfile(3, [&] {
         device.requireTarget(3, "serial");
-        device.writeCurrentProfile(profile, device.readCurrentProfile());
+        device.writeCurrentProfile(profile, device.readCurrentProfile(), 3);
     });
 
     require(device.activeProfile() == 2, "the active profile was not restored after writing");
@@ -404,7 +404,7 @@ void writeSurvivesFailedReturnToProfile()
     bool written = false;
     const auto error = raised<DeviceError>([&] {
         device.runOnProfile(1, [&] {
-            device.writeCurrentProfile(profile, device.readCurrentProfile());
+            device.writeCurrentProfile(profile, device.readCurrentProfile(), 1);
             written = true;
         });
     });

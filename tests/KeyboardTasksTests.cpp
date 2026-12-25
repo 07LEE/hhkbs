@@ -384,6 +384,30 @@ void theKeyboardSwitchedByHandBeforeTheWriteIsNotWritten()
     require(keyboard.stored[0] == before, "the profile that was asked for was changed");
 }
 
+void theKeyboardSwitchedAfterTheLastCheckIsNotWritten()
+{
+    FakeAccess access;
+    auto& keyboard = access.add("A");
+    const auto other = keyboard.stored[1];
+    // After the backup is read, the profile is asked for three times: by the read, by the check of the target and
+    // as the write begins. The keys that switch profiles are pressed just before the third.
+    int asked = 0;
+    keyboard.beforeRequest = [&asked](StorageTransport& self, const hhkbs::device::Report& request) {
+        const bool profileRead = request[0] == 0x02 && request[1] == 0x11 && request[2] == 0x01;
+        if (profileRead && self.dataReads == 37 && self.writes == 0 && self.currentProfile == 0 && ++asked == 3) {
+            self.stored[0] = self.memory;
+            self.currentProfile = 1;
+            self.memory = self.stored[1];
+        }
+    };
+
+    const auto result = hhkbs::app::applyProfiles(access, {{0, patternProfile(6)}}, "A");
+
+    require(!result.ok && keyboard.writes == 0, "a profile switched to just before the write was written");
+    require(keyboard.stored[1] == other, "the other profile was changed");
+    require(contains(result.message, "Nothing was written"), "the message does not say nothing was written: " + result.message);
+}
+
 void aFailureStopsTheProfilesThatFollow()
 {
     FakeAccess access;
@@ -469,6 +493,7 @@ int main()
         aBackupThatWasNotWrittenIsNotNamed();
         aBackupThatExistsIsNamedEvenIfSavingItFailed();
         theKeyboardSwitchedByHandBeforeTheWriteIsNotWritten();
+        theKeyboardSwitchedAfterTheLastCheckIsNotWritten();
         aFailureStopsTheProfilesThatFollow();
         profilesAreReadFromTheRightKeyboard();
         profilesAreNotReadFromAnotherKeyboardOrOverBluetooth();

@@ -218,7 +218,8 @@ void HhkbStudioDevice::requireTarget(const std::uint16_t expectedProfile, const 
 
 void HhkbStudioDevice::writeCurrentProfile(
     const std::vector<std::uint8_t>& profile,
-    const std::vector<std::uint8_t>& backup)
+    const std::vector<std::uint8_t>& backup,
+    const std::uint16_t target)
 {
     if (profile.size() != keymap::Keymap::profileByteCount
         || backup.size() != keymap::Keymap::profileByteCount) {
@@ -227,10 +228,15 @@ void HhkbStudioDevice::writeCurrentProfile(
             "Profile data has an unexpected length");
     }
 
-    // The keyboard can be switched with its own keys while it is written. What is sent, and what is put back after
-    // a failure, is meant for the profile that was on when the write began. That is checked before every chunk; a
+    // The keyboard can be switched with its own keys at any time. What is sent, and what is put back after a failure,
+    // is meant for `target`, the profile the backup was taken from. That is checked here and before every chunk; a
     // switch between a check and its chunk cannot be ruled out and would put that one chunk into the other profile.
-    const auto target = activeProfile();
+    if (const auto active = activeProfile(); active != target) {
+        throw DeviceError(
+            DeviceErrorCode::Protocol,
+            "The keyboard was switched to profile " + std::to_string(active + 1)
+                + " before profile " + std::to_string(target + 1) + " was written. Nothing was written.");
+    }
     try {
         writeData(0, profile, target);
     } catch (const std::exception& error) {
