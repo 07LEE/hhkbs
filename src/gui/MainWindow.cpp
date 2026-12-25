@@ -1115,11 +1115,11 @@ void MainWindow::draw()
         if (usbOnly) ImGui::SetItemTooltip("Other profiles can be read over USB");
         if (selected) ImGui::PopStyleColor();
     }
-    // Re-reads the profile the keyboard is using; it replaces the editor content, so unsaved edits are confirmed first.
+    // Reads from the keyboard again; it replaces the editor content, so unsaved edits are confirmed first.
     ImGui::SameLine();
     if (ImGui::Button("##refresh", ImVec2(refreshWidth, theme::dp(32.f)))) request(Action::Read);
     drawRefreshIcon(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(ImGuiCol_Text));
-    ImGui::SetItemTooltip("Read the profile the keyboard is currently using");
+    ImGui::SetItemTooltip("Read again from the keyboard: the profile it is on, or this one if edits are discarded");
     ImGui::EndDisabled();
     const std::string caption = work_.summary + (work_.unsaved() ? (work_.summary.empty() ? "Unsaved changes" : "  /  Unsaved changes") : "");
     const auto& style = ImGui::GetStyle();
