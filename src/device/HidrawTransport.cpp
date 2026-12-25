@@ -26,6 +26,17 @@ DeviceError makeIoError(
         operation + " " + path.string() + ": " + std::strerror(errno));
 }
 
+// The keyboard starts an answer with the request's own header, so a late answer to an earlier request can be told apart.
+bool answers(const Report& report, const Report& request)
+{
+    // What the answer to a data write looks like has not been checked, so anything is taken for it.
+    if (request[0] == 0x13) return true;
+    if (report[1] != request[1] || report[2] != request[2]) return false;
+    // A profile switch is answered by a 02 report and a 03 report.
+    if (request[0] == 0x03) return report[0] == 0x02 || report[0] == 0x03;
+    return report[0] == request[0] && (request[0] != 0x12 || report[3] == request[3]);
+}
+
 }  // namespace
 
 HidrawTransport::HidrawTransport(
@@ -81,11 +92,10 @@ Report HidrawTransport::readResponse(const Report& request) const
     const auto deadline = std::chrono::steady_clock::now() + timeout_;
     for (;;) {
         auto report = readReport(deadline);
-        if (!protocol::isNotification(report)) {
-            return report;
-        }
         // The answer to a pad request looks like an unsolicited report; it is the one for the pad asked about.
-        if (asksForPad && report[3] == request[3] && report[4] == request[4]) {
+        if (protocol::isNotification(report)) {
+            if (asksForPad && report[3] == request[3] && report[4] == request[4]) return report;
+        } else if (answers(report, request)) {
             return report;
         }
     }

@@ -14,6 +14,7 @@
 #include <termios.h>
 #include <thread>
 #include <unistd.h>
+#include <vector>
 
 namespace {
 
@@ -151,6 +152,37 @@ void aLateAnswerIsNotTakenForTheNextOne()
     require(response[3] == 'n' && response[4] == 'e' && response[5] == 'w', "the late answer was taken for the answer to a later request");
 }
 
+// What the keyboard sends before the real answer, having been too late for an earlier request.
+void expectSkipped(const Report& request, const std::vector<Report>& strays, const Report& real)
+{
+    FakeNode node;
+    HidrawTransport transport(node.path(), std::chrono::milliseconds(500));
+    std::thread keyboard([&] {
+        Report received{};
+        if (!node.receive(received, 2000)) return;
+        for (const auto& stray : strays) {
+            node.send(stray);
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));  // or the terminal runs two reports together
+        }
+        node.send(real);
+    });
+    const auto response = transport.exchange(request);
+    keyboard.join();
+    require(response == real, "a report that does not answer the request was taken for its answer");
+}
+
+void onlyAnAnswerToTheRequestIsTaken()
+{
+    namespace protocol = hhkbs::device::protocol;
+    expectSkipped(nameRequest(), {Report{0x02, 0x10, 0x07}, Report{0x13}}, answer("HHKB"));
+    expectSkipped(
+        protocol::encodeDataReadRequest(0x011A, 26),
+        {Report{0x13, 0x01, 0x1A, 26}, Report{0x12, 0x00, 0x1A, 26}, Report{0x12, 0x01, 0x1A, 10}},
+        Report{0x12, 0x01, 0x1A, 26, 0x2A});
+    expectSkipped(protocol::encodeProfileSwitchRequest(1), {answer("late")}, Report{0x02, 0x11, 0x01, 0x00, 0x01});
+    expectSkipped(protocol::encodeProfileSwitchRequest(1), {answer("late")}, Report{0x03, 0x11, 0x01, 0x00, 0x01});
+}
+
 void reportsFromBeforeTheRequestAreLeftOut()
 {
     FakeNode node;
@@ -192,6 +224,7 @@ int main()
         anAnswerComesBack();
         reportsThatAreNotTheAnswerDoNotExtendTheWait();
         aLateAnswerIsNotTakenForTheNextOne();
+        onlyAnAnswerToTheRequestIsTaken();
         reportsFromBeforeTheRequestAreLeftOut();
         aDeviceThatIsGoneIsNoticed();
     } catch (const std::exception& error) {
