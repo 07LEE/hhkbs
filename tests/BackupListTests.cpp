@@ -40,6 +40,12 @@ void savedBackupsAreListedAndTagged(const std::filesystem::path& directory)
     require(list.entries.size() == 1 && list.entries[0].profile == 2, "the saved backup was not listed");
     require(list.entries[0].tag == "before the macro", "the tag was not saved with the backup");
 
+    // Content that is not from a keyboard profile is not listed as Profile 1's.
+    const auto imported = list.save(work, std::nullopt, "");
+    list.reload();
+    require(list.entries.size() == 2 && list.entries[0].path == imported.path && !list.entries[0].profile,
+            "a backup of no profile was not listed as one");
+
     // A refused tag does not lose the backup.
     const auto other = list.save(work, 0, std::string(200, 'x'));
     require(!other.tagError.empty(), "an over-long tag was accepted");

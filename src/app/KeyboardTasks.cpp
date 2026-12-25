@@ -173,14 +173,16 @@ ApplyResult applyProfiles(KeyboardAccess& access,
 
                     // The backup took a moment, and the keyboard can be switched with its own keys meanwhile.
                     device.requireTarget(profile, serial);
-                    device.writeCurrentProfile(bytes, backup);
+                    device.writeCurrentProfile(bytes, backup, profile);
                     written = true;
                 });
             } catch (const std::exception& error) {
                 // The write can succeed and the keyboard still fail to return to its profile afterwards.
                 if (!written) {
                     // Without the name of the backup there would be nothing to recover from by hand.
-                    const std::string saved = path.empty() ? "" : " The previous content is saved as " + path.filename().string() + ".";
+                    // Saving can fail before the file is there or after it, so the file itself is looked for.
+                    std::error_code missing;
+                    const std::string saved = !std::filesystem::exists(path, missing) ? "" : " The previous content is saved as " + path.filename().string() + ".";
                     throw std::runtime_error("Profile " + std::to_string(profile + 1) + " was not written: " + sentence(error.what()) + saved);
                 }
                 record();

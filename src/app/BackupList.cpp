@@ -62,7 +62,8 @@ BackupList::CleanUp BackupList::deleteSurplus()
     return result;
 }
 
-BackupList::Saved BackupList::save(const keymap::Keymap& work, const std::uint16_t profile, const std::string& tag) const
+BackupList::Saved BackupList::save(const keymap::Keymap& work, const std::optional<std::uint16_t> profile,
+                                   const std::string& tag) const
 {
     keymap::ensureBackupDirectory(directory_);
     Saved saved{keymap::newBackupPath(directory_, std::time(nullptr), profile), {}};
