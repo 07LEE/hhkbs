@@ -29,12 +29,11 @@ DeviceError makeIoError(
 // The keyboard starts an answer with the request's own header, so a late answer to an earlier request can be told apart.
 bool answers(const Report& report, const Report& request)
 {
-    // What the answer to a data write looks like has not been checked, so anything is taken for it.
-    if (request[0] == 0x13) return true;
     if (report[1] != request[1] || report[2] != request[2]) return false;
     // A profile switch is answered by a 02 report and a 03 report.
     if (request[0] == 0x03) return report[0] == 0x02 || report[0] == 0x03;
-    return report[0] == request[0] && (request[0] != 0x12 || report[3] == request[3]);
+    const bool isData = request[0] == 0x12 || request[0] == 0x13;
+    return report[0] == request[0] && (!isData || report[3] == request[3]);
 }
 
 }  // namespace
