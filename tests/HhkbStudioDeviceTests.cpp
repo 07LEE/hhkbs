@@ -224,6 +224,23 @@ void switchDuringWriteLeavesTheOtherProfileAlone()
     require(transport.memory == untouched, "the profile switched to was written or had the backup put into it");
 }
 
+void switchDuringReadIsReported()
+{
+    StorageTransport transport;
+    HhkbStudioDevice device(transport);
+    // The profile is switched with the keyboard's own keys when the tenth block is asked for.
+    transport.beforeRequest = [](StorageTransport& keyboard, const Report& request) {
+        if (request[0] == 0x12 && keyboard.dataReads == 9) {
+            keyboard.currentProfile = 1;
+            keyboard.memory = keyboard.stored.at(1);
+        }
+    };
+
+    const auto error = raised<DeviceError>([&] { static_cast<void>(device.readCurrentProfile()); });
+
+    require(mentions(error, "switched to profile 2"), "a mix of two profiles was returned as one");
+}
+
 void anActiveProfileOutOfRangeIsRejected()
 {
     StorageTransport transport;
@@ -552,6 +569,7 @@ void profileIsReadInBoundedChunks()
             "profile chunk was assembled at the wrong offset");
     }
 
+    std::erase_if(transport.requests, [](const Report& request) { return request[0] != 0x12; });
     constexpr std::size_t expectedRequestCount =
         (Keymap::profileByteCount + 25) / 26;
     require(
@@ -730,6 +748,7 @@ int main()
         mismatchedReadBackRestoresBackup();
         readBackFailureRestoresTheBackup();
         switchDuringWriteLeavesTheOtherProfileAlone();
+        switchDuringReadIsReported();
         anActiveProfileOutOfRangeIsRejected();
         writeTargetIsChecked();
         writeSurvivesFailedReturnToProfile();

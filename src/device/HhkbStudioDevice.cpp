@@ -320,6 +320,8 @@ std::vector<std::uint8_t> HhkbStudioDevice::readData(
     std::vector<std::uint8_t> data;
     data.reserve(length);
 
+    // The keyboard can be switched with its own keys while it is read, which would mix two profiles into one.
+    const auto profile = activeProfile();
     std::uint16_t offset = 0;
     while (offset < length) {
         const auto blockSize = static_cast<std::uint8_t>(
@@ -334,6 +336,12 @@ std::vector<std::uint8_t> HhkbStudioDevice::readData(
             protocol::dataPayloadOffset,
             blockSize);
         data.insert(data.end(), block.begin(), block.end());
+        if (const auto active = activeProfile(); active != profile) {
+            throw DeviceError(
+                DeviceErrorCode::Protocol,
+                "The keyboard was switched to profile " + std::to_string(active + 1)
+                    + " while profile " + std::to_string(profile + 1) + " was being read.");
+        }
         offset = static_cast<std::uint16_t>(offset + blockSize);
     }
 

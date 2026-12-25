@@ -337,8 +337,8 @@ void theKeyboardSwitchedByHandBeforeTheWriteIsNotWritten()
     const auto before = keyboard.stored[0];
     // Once the backup has been read and before anything is written, someone presses the keys that switch profiles.
     keyboard.beforeRequest = [](StorageTransport& self, const hhkbs::device::Report& request) {
-        const bool profileRead = request[0] == 0x02 && request[1] == 0x11 && request[2] == 0x01;
-        if (profileRead && self.dataReads > 0 && self.writes == 0 && self.currentProfile == 0) {
+        const bool targetCheck = request[0] == 0x02 && request[1] == 0x10 && request[2] == 0x07;
+        if (targetCheck && self.dataReads > 0 && self.writes == 0 && self.currentProfile == 0) {
             self.stored[0] = self.memory;
             self.currentProfile = 1;
             self.memory = self.stored[1];
