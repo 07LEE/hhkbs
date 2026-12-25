@@ -168,9 +168,8 @@ ApplyResult applyProfiles(KeyboardAccess& access,
                     // Keep a copy of what the keyboard held; without it a failed write cannot be undone by hand.
                     const auto directory = hhkbs::keymap::backupDirectory();
                     hhkbs::keymap::ensureBackupDirectory(directory);
-                    const auto file = hhkbs::keymap::newBackupPath(directory, std::time(nullptr), profile);
-                    hhkbs::keymap::writeProfile(file, hhkbs::keymap::Keymap(backup), false);
-                    path = file;  // named in messages only once it exists
+                    path = hhkbs::keymap::newBackupPath(directory, std::time(nullptr), profile);
+                    hhkbs::keymap::writeProfile(path, hhkbs::keymap::Keymap(backup), false);
 
                     // The backup took a moment, and the keyboard can be switched with its own keys meanwhile.
                     device.requireTarget(profile, serial);
@@ -181,7 +180,9 @@ ApplyResult applyProfiles(KeyboardAccess& access,
                 // The write can succeed and the keyboard still fail to return to its profile afterwards.
                 if (!written) {
                     // Without the name of the backup there would be nothing to recover from by hand.
-                    const std::string saved = path.empty() ? "" : " The previous content is saved as " + path.filename().string() + ".";
+                    // Saving can fail before the file is there or after it, so the file itself is looked for.
+                    std::error_code missing;
+                    const std::string saved = !std::filesystem::exists(path, missing) ? "" : " The previous content is saved as " + path.filename().string() + ".";
                     throw std::runtime_error("Profile " + std::to_string(profile + 1) + " was not written: " + sentence(error.what()) + saved);
                 }
                 record();

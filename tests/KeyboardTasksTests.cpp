@@ -330,6 +330,22 @@ void aBackupThatWasNotWrittenIsNotNamed()
     require(!contains(result.message, "saved as"), "a backup that was not written was named: " + result.message);
 }
 
+void aBackupThatExistsIsNamedEvenIfSavingItFailed()
+{
+    if (::getuid() == 0) return;  // root can open a folder it may not read
+    FakeAccess access;
+    auto& keyboard = access.add("A");
+    hhkbs::keymap::ensureBackupDirectory(backupFolder);
+    // The file can be put into the folder, but the folder cannot be opened to be flushed afterwards.
+    std::filesystem::permissions(backupFolder, std::filesystem::perms::owner_write | std::filesystem::perms::owner_exec);
+
+    const auto result = hhkbs::app::applyProfiles(access, {{0, patternProfile(4)}}, "A");
+    std::filesystem::permissions(backupFolder, std::filesystem::perms::owner_all);
+
+    require(!result.ok && keyboard.writes == 0, "the keyboard was written after saving the backup failed");
+    require(contains(result.message, "saved as backup-"), "a backup that exists was not named: " + result.message);
+}
+
 void aWriteThatCannotBeCheckedIsUndoneAndSaysSo()
 {
     FakeAccess access;
@@ -451,6 +467,7 @@ int main()
         aFailedWriteIsReportedAndUndone();
         aWriteThatCannotBeCheckedIsUndoneAndSaysSo();
         aBackupThatWasNotWrittenIsNotNamed();
+        aBackupThatExistsIsNamedEvenIfSavingItFailed();
         theKeyboardSwitchedByHandBeforeTheWriteIsNotWritten();
         aFailureStopsTheProfilesThatFollow();
         profilesAreReadFromTheRightKeyboard();
